@@ -31,10 +31,9 @@ MANIFEST
 submit_history/
 logs/
 
-# Database files (keep schema, ignore data)
-data/*.db
-data/*.db-shm
-data/*.db-wal
+# Database and runtime data (network-specific folders)
+data/mainnet/
+data/testnet/
 
 # Docker volumes data
 avian-data/
@@ -79,4 +78,4 @@ temp/
 *.tmp
 data/vardiff_state.json
 cleanup_confirmations.py
-data/testnet/mining.db
+

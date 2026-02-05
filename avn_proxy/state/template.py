@@ -35,6 +35,7 @@ class TemplateState:
     coinbase1_nowit: Optional[bytes] = None
     coinbase2_nowit: Optional[bytes] = None
     advertised_diff: Optional[float] = None
+    job_heights: dict = field(default_factory=dict)  # Maps job_id -> height when job was created
 
     def __post_init__(self):
         import logging

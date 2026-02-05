@@ -884,6 +884,12 @@ class StratumSession(RPCSession):
             # Track submission result
             block_accepted = False
             block_height_for_notif = None
+            
+            # Get the height this job was actually created for (not current state height)
+            # This prevents off-by-one errors when network advances during mining
+            job_height = state.job_heights.get(job_id, state.height)
+            if job_height != state.height:
+                self.logger.info("Job %s was for height %d (current state: %d)", job_id, job_height, state.height)
 
             async with ClientSession() as http:
                 # Build block for submission
@@ -910,7 +916,7 @@ class StratumSession(RPCSession):
 
                 from ..rpc.avn import submitblock
 
-                state.logger.info("Submitting AVN block at height %d", state.height)
+                state.logger.info("Submitting AVN block at height %d (job height: %d)", state.height, job_height)
                 state.logger.debug("AVN submit block: %s", block_hex[:200] + "...")
 
                 js = await submitblock(http, self._node_url, block_hex)
@@ -919,14 +925,15 @@ class StratumSession(RPCSession):
                     os.mkdir("./submit_history")
 
                 with open(
-                    f"./submit_history/AVN_{state.height}_{state.job_counter}.txt",
+                    f"./submit_history/AVN_{job_height}_{state.job_counter}.txt",
                     "w",
                 ) as f:
                     dump = f"=== AVN BLOCK SUBMISSION ===\n"
                     dump += f"Submission Time: {submit_time}\n"
                     dump += f"Worker: {worker}\n"
                     dump += f"Job ID: {job_id}\n"
-                    dump += f"Block Height: {state.height}\n"
+                    dump += f"Block Height: {job_height}\n"
+                    dump += f"Current State Height: {state.height}\n"
                     dump += f"Block Hash: {block_hash.hex()}\n"
                     dump += f"Extranonce1: {self._extranonce1}\n"
                     dump += f"Extranonce2: {extranonce2_hex}\n"
@@ -954,7 +961,7 @@ class StratumSession(RPCSession):
                     # submitblock returns null on success
                     if result is None or result == "":
                         block_accepted = True
-                        block_height_for_notif = state.height
+                        block_height_for_notif = job_height
                         assert block_height_for_notif is not None  # Type narrowing
 
                         # Record as best share since block was accepted
@@ -962,7 +969,7 @@ class StratumSession(RPCSession):
                             _record_best_share_background(
                                 worker=worker,
                                 chain=f"AVN-{self._algo.upper()}",
-                                block_height=state.height,
+                                block_height=job_height,
                                 share_difficulty=share_diff,
                                 target_difficulty=avn_difficulty,
                                 timestamp=int(time.time()),

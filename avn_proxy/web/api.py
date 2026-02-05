@@ -606,7 +606,14 @@ async def get_payout_info():
     }
 
     # Get AVN address from first connected miner (if available)
-    if state and hasattr(state, "pub_h160") and state.pub_h160:
+    # Check all algorithm states (X16RT and MinotaurX)
+    pub_h160 = None
+    for algo_state in [state_x16rt, state_minotaurx, state]:
+        if algo_state and hasattr(algo_state, "pub_h160") and algo_state.pub_h160:
+            pub_h160 = algo_state.pub_h160
+            break
+    
+    if pub_h160:
         try:
             # Reconstruct the address from the stored pub_h160
             import base58
@@ -616,7 +623,7 @@ async def get_payout_info():
             # Avian testnet P2PKH version is 0x6F (111) - addresses start with "m" or "n"
             version = 111 if settings.testnet else 60
             avn_address = base58.b58encode_check(
-                bytes([version]) + state.pub_h160
+                bytes([version]) + pub_h160
             ).decode()
 
             payout_info["avn_address"] = avn_address
@@ -625,7 +632,7 @@ async def get_payout_info():
             logger.debug("Failed to reconstruct AVN address: %s", e)
             # Fallback: show partial info
             payout_info["avn_address"] = (
-                f"Set by first miner (pub_h160: {state.pub_h160.hex()[:20]}...)"
+                f"Set by first miner (pub_h160: {pub_h160.hex()[:20]}...)"
             )
             payout_info["avn_source"] = "first_miner"
 

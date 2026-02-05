@@ -118,6 +118,15 @@ async def update_once(state, settings, http: ClientSession, algo: str = "x16rt",
 
         # Use epoch timestamp as job ID
         state.job_counter = ts
+        
+        # Track which height this job is for (keeps last 20 jobs)
+        job_id = hex(ts)[2:]
+        state.job_heights[job_id] = state.height
+        # Prune old entries to prevent memory growth
+        if len(state.job_heights) > 20:
+            oldest_keys = sorted(state.job_heights.keys())[:len(state.job_heights) - 20]
+            for k in oldest_keys:
+                state.job_heights.pop(k, None)
 
         # Network difficulty (diff1-scaled) based on target
         t_int = int(state.target, 16)
